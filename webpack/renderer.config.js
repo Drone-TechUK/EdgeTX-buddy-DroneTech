@@ -136,7 +136,21 @@ module.exports = (_, { mode }) => ({
       BUDDY_COMMIT: getCommit(),
     }),
     new MiniCssExtractPlugin(),
-    new FaviconsWebpackPlugin("./assets/icon.png"),
+    new FaviconsWebpackPlugin({
+      logo: "./assets/icon.png",
+      // Merged into the generated manifest (favicons drops "id")
+      manifest: { id: "edgetx-buddy-dronetech" },
+      favicons: {
+        // Distinct name and id so this build installs as its own PWA,
+        // side by side with the upstream EdgeTX Buddy.
+        appName: "EdgeTX Buddy DroneTech",
+        appShortName: "Buddy DroneTech",
+        // Relative to the manifest (assets/manifest.webmanifest), so the app
+        // works at a domain root and under a sub-path like GitHub Pages.
+        start_url: "../?homescreen=1",
+        scope: "../",
+      },
+    }),
     new HtmlWebpackPlugin({
       template: "./src/renderer/index.html",
     }),
