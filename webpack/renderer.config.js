@@ -143,7 +143,7 @@ module.exports = (_, { mode }) => ({
       favicons: {
         // Distinct name and id so this build installs as its own PWA,
         // side by side with the upstream EdgeTX Buddy.
-        appName: "EdgeTX Buddy DroneTech",
+        appName: "EdgeTX Buddy (Drone-Tech version)",
         appShortName: "Buddy DroneTech",
         // Relative to the manifest (assets/manifest.webmanifest), so the app
         // works at a domain root and under a sub-path like GitHub Pages.
