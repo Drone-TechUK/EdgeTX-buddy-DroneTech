@@ -2,12 +2,17 @@ name: pages
 
 # Publishes the web build as an installable PWA to GitHub Pages at
 # https://<owner>.github.io/<repo>/
-# Requires Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+# Requires Settings -> Pages -> Build and deployment -> Source: "GitHub Actions",
+# and the branch below allowed under Settings -> Environments -> github-pages.
+#
+# Branches: "main" mirrors upstream EdgeTX/buddy, "dev-DroneTech" is where
+# features are tested, "main-DroneTech" will be the stable DroneTech build.
+# A repo has one Pages site, so only one branch publishes to it.
 
 on:
   push:
     branches:
-      - main
+      - dev-DroneTech
   workflow_dispatch:
 
 permissions:
