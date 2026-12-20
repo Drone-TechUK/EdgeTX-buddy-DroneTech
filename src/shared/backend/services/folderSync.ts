@@ -3,6 +3,7 @@
  * mirrors its layout (e.g. a git clone), then applies the chosen
  * changes to the folder. The SD card is only ever read.
  */
+import ignore from "ignore";
 import pLimit from "p-limit";
 import * as uuid from "uuid";
 
@@ -24,6 +25,7 @@ export type FolderSyncJob = {
   error: string | null;
   entries: FolderSyncEntry[];
   folderLooksLikeBackup: boolean;
+  hasIgnoreFile: boolean;
   filesWritten: number;
   filesDeleted: number;
   errors: string[];
@@ -42,6 +44,54 @@ const jobOrder: string[] = [];
 const COMPARE_CONCURRENCY = 8;
 const MAX_TEXT_CONTENT_SIZE = 512 * 1024;
 const BACKUP_ROOT_DIRECTORIES = ["MODELS", "RADIO"];
+
+/**
+ * Optional file at the root of the chosen folder listing paths to leave
+ * alone, on both sides, in .gitignore syntax.
+ */
+export const IGNORE_FILE_NAME = ".buddyignore";
+
+export const DEFAULT_IGNORE_FILE_CONTENT = `# Paths that EdgeTX Buddy's Folder compare leaves alone, on the SD card
+# and in this folder. Same syntax as .gitignore. Hidden files and folders,
+# such as .git, are always skipped.
+README*
+LICENSE*
+`;
+
+type IgnoreFilter = (filePath: string, isDirectory: boolean) => boolean;
+
+const readIgnoreFile = async (
+  folder: FileSystemDirectoryHandle
+): Promise<IgnoreFilter | undefined> => {
+  const handle = await folder
+    .getFileHandle(IGNORE_FILE_NAME)
+    .catch(() => undefined);
+  if (!handle) {
+    return undefined;
+  }
+  const matcher = ignore().add(await (await handle.getFile()).text());
+  return (filePath, isDirectory) =>
+    matcher.ignores(isDirectory ? `${filePath}/` : filePath);
+};
+
+/**
+ * Writes the starter .buddyignore into the folder, unless it has one.
+ * Returns false when a file was already there.
+ */
+export const createIgnoreFile = async (
+  folder: FileSystemDirectoryHandle
+): Promise<boolean> => {
+  if (await folder.getFileHandle(IGNORE_FILE_NAME).catch(() => undefined)) {
+    return false;
+  }
+  const handle = await folder.getFileHandle(IGNORE_FILE_NAME, {
+    create: true,
+  });
+  const writable = await handle.createWritable();
+  await writable.write(DEFAULT_IGNORE_FILE_CONTENT);
+  await writable.close();
+  return true;
+};
 
 /**
  * Entries never compared or touched, on either side: hidden files and
@@ -73,6 +123,7 @@ export const getFolderSyncJob = (id: string): FolderSyncJob | undefined =>
  */
 export const listFiles = async (
   directory: FileSystemDirectoryHandle,
+  isIgnored?: IgnoreFilter,
   prefix = "",
   into = new Map<string, FileSystemFileHandle>()
 ): Promise<Map<string, FileSystemFileHandle>> => {
@@ -88,9 +139,16 @@ export const listFiles = async (
   // eslint-disable-next-line no-restricted-syntax
   for (const entry of children) {
     const entryPath = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.kind === "directory") {
+    if (isIgnored?.(entryPath, entry.kind === "directory")) {
+      // Skipped, and ignored folders are not even scanned
+    } else if (entry.kind === "directory") {
       // eslint-disable-next-line no-await-in-loop
-      await listFiles(entry as FileSystemDirectoryHandle, entryPath, into);
+      await listFiles(
+        entry as FileSystemDirectoryHandle,
+        isIgnored,
+        entryPath,
+        into
+      );
     } else {
       into.set(entryPath, entry as FileSystemFileHandle);
     }
@@ -135,6 +193,7 @@ const newJob = (kind: FolderSyncJob["kind"]): FolderSyncJob => ({
   error: null,
   entries: [],
   folderLooksLikeBackup: true,
+  hasIgnoreFile: false,
   filesWritten: 0,
   filesDeleted: 0,
   errors: [],
@@ -149,9 +208,12 @@ const runCompare = async (internals: JobInternals): Promise<void> => {
     );
   }
 
+  const isIgnored = await readIgnoreFile(folder);
+  job.hasIgnoreFile = !!isIgnored;
+
   const [sdFiles, folderFiles] = await Promise.all([
-    listFiles(sdcard),
-    listFiles(folder),
+    listFiles(sdcard, isIgnored),
+    listFiles(folder, isIgnored),
   ]);
 
   const folderRoots = new Set(

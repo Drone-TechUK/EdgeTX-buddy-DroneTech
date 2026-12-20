@@ -5,6 +5,7 @@ import { MockedProvider, MockedResponse } from "@apollo/client/testing";
 import { describe, it, expect } from "vitest";
 import FolderCompare, {
   applyFolderChangesMutation,
+  createBuddyIgnoreMutation,
   folderSyncJobQuery,
   pickLocalFolderMutation,
   startFolderCompareMutation,
@@ -19,6 +20,7 @@ const job = (overrides: Record<string, unknown>) => ({
   total: 1,
   error: null,
   folderLooksLikeBackup: true,
+  hasIgnoreFile: true,
   filesWritten: 0,
   filesDeleted: 0,
   errors: [],
@@ -180,5 +182,36 @@ describe("<FolderCompare />", () => {
     expect(
       screen.getByText("The folder must not be the SD card itself")
     ).toBeInTheDocument();
+  });
+
+  it("offers to create a .buddyignore when the folder has none", async () => {
+    renderWithMocks([
+      pickMock,
+      startCompareMock("cmp-1"),
+      jobMock("cmp-1", { entries: compareEntries, hasIgnoreFile: false }),
+      {
+        request: {
+          query: createBuddyIgnoreMutation,
+          variables: { folderId: "folder-1" },
+        },
+        result: { data: { createBuddyIgnore: true } },
+      },
+      startCompareMock("cmp-2"),
+      jobMock("cmp-2", { entries: [], hasIgnoreFile: true }),
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Select folder" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Create .buddyignore" })
+    );
+
+    expect(
+      await screen.findByText(
+        "Skipping paths listed in the folder's .buddyignore file."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Create .buddyignore" })
+    ).not.toBeInTheDocument();
   });
 });

@@ -84,6 +84,7 @@ const JOB_FIELDS = `
   total
   error
   folderLooksLikeBackup
+  hasIgnoreFile
   filesWritten
   filesDeleted
   errors
@@ -207,6 +208,7 @@ describe("Folder sync", () => {
       stage: "done",
       error: null,
       folderLooksLikeBackup: true,
+      hasIgnoreFile: false,
       processed: 3,
       total: 3,
     });
@@ -377,5 +379,99 @@ describe("Folder sync", () => {
       `,
     });
     expect(errors?.[0]?.message).toContain("Comparison not found");
+  });
+
+  describe(".buddyignore", () => {
+    const createIgnoreFile = async (folderId: string): Promise<unknown> => {
+      const { data, errors } = await backend.mutate({
+        mutation: gql`
+          mutation ($folderId: ID!) {
+            createBuddyIgnore(folderId: $folderId)
+          }
+        `,
+        variables: { folderId },
+      });
+      expect(errors).toBeFalsy();
+      return data?.createBuddyIgnore;
+    };
+
+    it("creates a starter file that skips README and LICENSE", async () => {
+      await writeFiles(sdDir.path, { "MODELS/model01.yml": "a" });
+      await writeFiles(folderDir.path, {
+        "MODELS/model01.yml": "a",
+        "README.md": "# radio",
+        LICENSE: "MIT",
+        "docs/readme.txt": "nested, different case",
+        "notes.txt": "not ignored",
+      });
+      const sdcardId = await pickSdcard(sdDir.path);
+      const folderId = await pickFolder(folderDir.path);
+
+      const before = await compare(sdcardId, folderId);
+      expect(before.hasIgnoreFile).toBe(false);
+      expect(before.entries.map((e) => e.path)).toEqual([
+        "docs/readme.txt",
+        "LICENSE",
+        "notes.txt",
+        "README.md",
+      ]);
+
+      expect(await createIgnoreFile(folderId)).toBe(true);
+      const content = await fs.readFile(
+        path.join(folderDir.path, ".buddyignore"),
+        "utf-8"
+      );
+      expect(content).toContain("README*");
+      expect(content).toContain("LICENSE*");
+
+      const after = await compare(sdcardId, folderId);
+      expect(after.hasIgnoreFile).toBe(true);
+      expect(after.entries).toEqual([
+        { path: "notes.txt", status: "deleted", size: 11 },
+      ]);
+    });
+
+    it("never overwrites an existing .buddyignore", async () => {
+      await writeFiles(folderDir.path, { ".buddyignore": "custom\n" });
+      const folderId = await pickFolder(folderDir.path);
+
+      expect(await createIgnoreFile(folderId)).toBe(false);
+      await expect(
+        fs.readFile(path.join(folderDir.path, ".buddyignore"), "utf-8")
+      ).resolves.toBe("custom\n");
+    });
+
+    it("skips matching paths on both sides, including whole folders", async () => {
+      await writeFiles(sdDir.path, {
+        "MODELS/model01.yml": "new",
+        "LOGS/flight-1.csv": "log",
+        "SOUNDS/en/hello.wav": "wav",
+        "SCREENSHOTS/shot.bmp": "bmp",
+      });
+      await writeFiles(folderDir.path, {
+        ".buddyignore": "# my rules\nLOGS/\n/SOUNDS\n*.bmp\n",
+        "MODELS/model01.yml": "old",
+        "LOGS/old.csv": "kept",
+      });
+
+      const sdcardId = await pickSdcard(sdDir.path);
+      const folderId = await pickFolder(folderDir.path);
+      const job = await compare(sdcardId, folderId);
+
+      expect(job.entries).toEqual([
+        { path: "MODELS/model01.yml", status: "modified", size: 3 },
+      ]);
+
+      await apply(
+        job.id,
+        job.entries.map((e) => e.path)
+      );
+      expect(await exists(path.join(folderDir.path, "LOGS/old.csv"))).toBe(
+        true
+      );
+      expect(await exists(path.join(folderDir.path, ".buddyignore"))).toBe(
+        true
+      );
+    });
   });
 });

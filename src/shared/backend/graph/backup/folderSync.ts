@@ -38,6 +38,7 @@ const FolderSyncJob = builder.simpleObject("FolderSyncJob", {
     error: t.string({ nullable: true }),
     entries: t.field({ type: [FolderSyncEntry] }),
     folderLooksLikeBackup: t.boolean(),
+    hasIgnoreFile: t.boolean(),
     filesWritten: t.int(),
     filesDeleted: t.int(),
     errors: t.stringList(),
@@ -107,6 +108,19 @@ builder.mutationType({
         registerDirectory(id, handle);
         return { id, name: handle.name };
       },
+    }),
+    createBuddyIgnore: t.boolean({
+      description:
+        "Writes a starter .buddyignore into the folder unless it has one. False when one was already there.",
+      args: {
+        folderId: t.arg.id({ required: true }),
+      },
+      resolve: async (_, { folderId }, { folderSync }) =>
+        folderSync
+          .createIgnoreFile(getHandle(folderId.toString(), "Folder"))
+          .catch((e: Error) => {
+            throw new GraphQLError(e.message);
+          }),
     }),
     startFolderCompare: t.field({
       type: FolderSyncJob,

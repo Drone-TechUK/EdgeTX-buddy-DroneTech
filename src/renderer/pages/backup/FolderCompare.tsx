@@ -39,6 +39,7 @@ type Job = {
   total: number;
   error?: string | null;
   folderLooksLikeBackup: boolean;
+  hasIgnoreFile: boolean;
   filesWritten: number;
   filesDeleted: number;
   errors: string[];
@@ -58,6 +59,7 @@ export const folderSyncJobQuery = gql(/* GraphQL */ `
       total
       error
       folderLooksLikeBackup
+      hasIgnoreFile
       filesWritten
       filesDeleted
       errors
@@ -87,6 +89,12 @@ export const startFolderCompareMutation = gql(/* GraphQL */ `
     ) {
       id
     }
+  }
+`);
+
+export const createBuddyIgnoreMutation = gql(/* GraphQL */ `
+  mutation CreateBuddyIgnore($folderId: ID!) {
+    createBuddyIgnore(folderId: $folderId)
   }
 `);
 
@@ -249,6 +257,22 @@ const FolderCompare: React.FC<Props> = ({ sdcardDirectoryId }) => {
 
   const [applyChanges] = useMutation(applyFolderChangesMutation);
 
+  const [createBuddyIgnore, { loading: creatingIgnoreFile }] = useMutation(
+    createBuddyIgnoreMutation
+  );
+
+  const handleCreateIgnoreFile = (): void => {
+    if (!folder) return;
+    void createBuddyIgnore({ variables: { folderId: folder.id } })
+      .then(() => {
+        void message.success(t(`Created .buddyignore in the folder`));
+        runCompare(folder.id);
+      })
+      .catch((e: Error) => {
+        void message.error(`${t(`Error creating .buddyignore`)}: ${e.message}`);
+      });
+  };
+
   const [loadContents, { data: contentsData, loading: contentsLoading }] =
     useLazyQuery(folderSyncFileContentsQuery, { fetchPolicy: "network-only" });
 
@@ -400,7 +424,7 @@ const FolderCompare: React.FC<Props> = ({ sdcardDirectoryId }) => {
     <Space direction="vertical" style={{ width: "100%" }} size="middle">
       <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
         {t(
-          `Compares the whole SD card with a folder laid out like the card, such as a git clone, and copies the differences into the folder. Hidden files and folders, such as .git, are ignored.`
+          `Compares the whole SD card with a folder laid out like the card, such as a git clone, and copies the differences into the folder. Hidden files and folders, such as .git, are ignored, as are paths listed in a .buddyignore file at the top of the folder.`
         )}
       </Typography.Paragraph>
 
@@ -478,6 +502,27 @@ const FolderCompare: React.FC<Props> = ({ sdcardDirectoryId }) => {
 
       {compareJob?.status === "completed" && !applying && (
         <>
+          {compareJob.hasIgnoreFile ? (
+            <Typography.Text type="secondary">
+              {t(`Skipping paths listed in the folder's .buddyignore file.`)}
+            </Typography.Text>
+          ) : (
+            <Space wrap>
+              <Typography.Text type="secondary">
+                {t(
+                  `No .buddyignore in this folder. Create one to leave files such as README and LICENSE alone.`
+                )}
+              </Typography.Text>
+              <Button
+                size="small"
+                loading={creatingIgnoreFile}
+                disabled={busy}
+                onClick={handleCreateIgnoreFile}
+              >
+                {t(`Create .buddyignore`)}
+              </Button>
+            </Space>
+          )}
           {!compareJob.folderLooksLikeBackup && (
             <Alert
               type="warning"
