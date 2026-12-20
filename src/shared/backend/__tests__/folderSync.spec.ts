@@ -395,8 +395,11 @@ describe("Folder sync", () => {
       return data?.createBuddyIgnore;
     };
 
-    it("creates a starter file that skips README and LICENSE", async () => {
-      await writeFiles(sdDir.path, { "MODELS/model01.yml": "a" });
+    it("creates a starter file that skips README, LICENSE and LOGS", async () => {
+      await writeFiles(sdDir.path, {
+        "MODELS/model01.yml": "a",
+        "LOGS/Quad-2026-12-20.csv": "Date,Time,RSSI",
+      });
       await writeFiles(folderDir.path, {
         "MODELS/model01.yml": "a",
         "README.md": "# radio",
@@ -412,6 +415,7 @@ describe("Folder sync", () => {
       expect(before.entries.map((e) => e.path)).toEqual([
         "docs/readme.txt",
         "LICENSE",
+        "LOGS/Quad-2026-12-20.csv",
         "notes.txt",
         "README.md",
       ]);
@@ -423,6 +427,7 @@ describe("Folder sync", () => {
       );
       expect(content).toContain("README*");
       expect(content).toContain("LICENSE*");
+      expect(content).toContain("LOGS/");
 
       const after = await compare(sdcardId, folderId);
       expect(after.hasIgnoreFile).toBe(true);

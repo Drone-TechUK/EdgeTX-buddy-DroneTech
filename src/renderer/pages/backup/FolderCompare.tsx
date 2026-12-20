@@ -510,7 +510,7 @@ const FolderCompare: React.FC<Props> = ({ sdcardDirectoryId }) => {
             <Space wrap>
               <Typography.Text type="secondary">
                 {t(
-                  `No .buddyignore in this folder. Create one to leave files such as README and LICENSE alone.`
+                  `No .buddyignore in this folder. Create one to leave README, LICENSE and the radio's flight logs (LOGS folder) alone.`
                 )}
               </Typography.Text>
               <Button

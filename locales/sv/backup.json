@@ -74,7 +74,7 @@
   "more": "fler",
   "New": "New",
   "New file name (without .yml)": "Nytt filnamn (utan .yml)",
-  "No .buddyignore in this folder. Create one to leave files such as README and LICENSE alone.": "No .buddyignore in this folder. Create one to leave files such as README and LICENSE alone.",
+  "No .buddyignore in this folder. Create one to leave README, LICENSE and the radio's flight logs (LOGS folder) alone.": "No .buddyignore in this folder. Create one to leave README, LICENSE and the radio's flight logs (LOGS folder) alone.",
   "No models found": "Inga modeller funna",
   "Not enough available slots for all models": "Inte nog med platser för alla modeller",
   "On SD card": "On SD card",

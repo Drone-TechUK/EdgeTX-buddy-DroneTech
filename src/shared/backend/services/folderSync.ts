@@ -56,6 +56,10 @@ export const DEFAULT_IGNORE_FILE_CONTENT = `# Paths that EdgeTX Buddy's Folder c
 # such as .git, are always skipped.
 README*
 LICENSE*
+
+# Flight logs the radio writes to the SD card (telemetry and switch
+# positions, as .csv files), when a Logs special or global function is on
+LOGS/
 `;
 
 type IgnoreFilter = (filePath: string, isDirectory: boolean) => boolean;

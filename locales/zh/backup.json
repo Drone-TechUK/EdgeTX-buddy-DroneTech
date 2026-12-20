@@ -72,7 +72,7 @@
   "more": "更多",
   "New": "New",
   "New file name (without .yml)": "新文件名 (不包含 .yml)",
-  "No .buddyignore in this folder. Create one to leave files such as README and LICENSE alone.": "No .buddyignore in this folder. Create one to leave files such as README and LICENSE alone.",
+  "No .buddyignore in this folder. Create one to leave README, LICENSE and the radio's flight logs (LOGS folder) alone.": "No .buddyignore in this folder. Create one to leave README, LICENSE and the radio's flight logs (LOGS folder) alone.",
   "No models found": "未找到模型",
   "Not enough available slots for all models": "没有足够可用槽位以分配给所有模型",
   "On SD card": "On SD card",
