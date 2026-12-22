@@ -5,9 +5,10 @@ name: pages
 # Requires Settings -> Pages -> Build and deployment -> Source: "GitHub Actions",
 # and the branch below allowed under Settings -> Environments -> github-pages.
 #
-# Branches: "main" mirrors upstream EdgeTX/buddy, "dev-DroneTech" is where
-# features are tested, "main-DroneTech" will be the stable DroneTech build.
-# A repo has one Pages site, so only one branch publishes to it.
+# Branches: "main" is an exact mirror of upstream EdgeTX/buddy, and
+# "dev-DroneTech" is this fork's own commits rebased on top of it. Only
+# dev-DroneTech publishes (a repo has one Pages site), and this file lives
+# only there, so syncing main never changes the site.
 
 on:
   push:
